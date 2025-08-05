@@ -1,17 +1,12 @@
-[tool.poetry]
+[project]
 name = "partialize"
-version = "0.2.0"
-description = "Function partial decorator"
-authors = ["Dean Shaff <dshaff@swin.edu.au>"]
-license = "MIT"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
 
-[tool.poetry.dependencies]
-python = "^3.6"
-
-[tool.poetry.dev-dependencies]
-asv = "^0.3.1"
-virtualenv = "^16.5"
-
-[build-system]
-requires = ["poetry>=0.12"]
-build-backend = "poetry.masonry.api"
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+]

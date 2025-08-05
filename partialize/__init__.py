@@ -1,9 +1,14 @@
+from dataclasses import dataclass
 import functools
 import inspect
 import logging
+from typing import Any
+from collections.abc import Callable
+
 
 __all__ = [
-    "partialize"
+    "lpartialize",
+    "rpartialize"
 ]
 
 __version__ = "0.2.0"
@@ -27,7 +32,7 @@ def _get_required_args(func):
     return len_args
 
 
-def partialize(func):
+def lpartialize(func):
 
     @functools.wraps(func)
     def _partialize(*args, **kwargs):
@@ -45,6 +50,38 @@ def partialize(func):
         if required_args == 0:
             return partial()
         else:
-            return partialize(partial)
+            return lpartialize(partial)
 
     return _partialize
+
+
+@dataclass
+class RPartial:
+    func: Callable
+    args: tuple[Any, ...]
+    kwargs: dict[str, Any]
+
+
+    def __call__(self, *args, **kwargs):
+        new_args = args + self.args
+        new_kwargs = self.kwargs | kwargs 
+        try:
+            return self.func(*new_args, **new_kwargs)
+        except TypeError: 
+            return self.init_args_kwargs(self.func, new_args, new_kwargs)
+
+
+    @classmethod
+    def init_args_kwargs(cls, func, args, kwargs):
+        return functools.wraps(func)(cls(func, args, kwargs))
+
+    @classmethod
+    def init(cls, func):
+        sig = inspect.signature(func)
+        ba = sig.bind_partial()
+        ba.apply_defaults()
+        return cls.init_args_kwargs(func, ba.args, ba.kwargs)
+
+
+def rpartialize(func):
+    return RPartial.init(func)
