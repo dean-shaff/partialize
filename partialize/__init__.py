@@ -1,8 +1,9 @@
 from dataclasses import dataclass
+from enum import StrEnum
 import functools
 import inspect
 import logging
-from typing import Any
+from typing import Any, Self
 from collections.abc import Callable
 
 
@@ -16,72 +17,57 @@ __version__ = "0.2.0"
 module_logger = logging.getLogger(__name__)
 
 
-def _get_required_args(func):
-    """
-    Determine the number of required arguments for a given function.
-    """
-    module_logger.debug(f"_get_required_args: func={func}")
-    fas = inspect.getfullargspec(func)
-    module_logger.debug(f"_get_required_args: fas={fas}")
-    len_args = len(fas.args)
-    len_args += len(fas.kwonlyargs)
-    if fas.kwonlydefaults is not None:
-        len_args -= len(fas.kwonlydefaults)
-    if fas.defaults is not None:
-        len_args -= len(fas.defaults)
-    return len_args
+class Bind(StrEnum):
+    Right = "right"
+    Left = "left"
 
 
-def lpartialize(func):
-
-    @functools.wraps(func)
-    def _partialize(*args, **kwargs):
-        module_logger.debug(f"_partialize: args={args}, kwargs={kwargs}")
-        sig = inspect.signature(func)
-        ba = sig.bind_partial(*args, **kwargs)
-        ba.apply_defaults()
-        ba_args, ba_kwargs = ba.args, ba.kwargs
-        if "args" in ba_kwargs and "args" not in kwargs:
-            del ba_kwargs["args"]
-        module_logger.debug(
-            f"_partialize: ba_args={ba_args}, ba_kwargs={ba_kwargs}")
-        partial = functools.partial(func, *ba_args, **ba_kwargs)
-        required_args = _get_required_args(partial)
-        if required_args == 0:
-            return partial()
-        else:
-            return lpartialize(partial)
-
-    return _partialize
+@dataclass(frozen=True)
+class Pipe:
+    obj: Any
+    def __or__(self, func: Callable) -> Self:
+        return self.__class__(func(self.obj))
+    
 
 
 @dataclass
-class RPartial:
+class Partial:
     func: Callable
     args: tuple[Any, ...]
     kwargs: dict[str, Any]
-
+    bind: Bind
 
     def __call__(self, *args, **kwargs):
-        new_args = args + self.args
+        match self.bind:
+            case Bind.Right:
+                new_args = args + self.args
+            case Bind.Left:
+                new_args = self.args + args
         new_kwargs = self.kwargs | kwargs 
         try:
             return self.func(*new_args, **new_kwargs)
         except TypeError: 
-            return self.init_args_kwargs(self.func, new_args, new_kwargs)
+            return self.init_args_kwargs(self.func, new_args, new_kwargs, self.bind)
 
 
     @classmethod
-    def init_args_kwargs(cls, func, args, kwargs):
-        return functools.wraps(func)(cls(func, args, kwargs))
+    def init_args_kwargs(cls, func, args, kwargs, bind):
+        return functools.wraps(func)(cls(func, args, kwargs, bind))
 
     @classmethod
-    def init(cls, func):
+    def init(cls, func, bind: Bind):
         sig = inspect.signature(func)
         ba = sig.bind_partial()
         ba.apply_defaults()
-        return cls.init_args_kwargs(func, ba.args, ba.kwargs)
+        kwargs = ba.kwargs
+        if "args" in kwargs and sig.parameters["args"].kind is inspect.Parameter.VAR_POSITIONAL:
+            del kwargs["args"]
+        return cls.init_args_kwargs(func, ba.args, kwargs, bind)
 
 
 def rpartialize(func):
-    return RPartial.init(func)
+    return Partial.init(func, Bind.Right)
+
+
+def lpartialize(func):
+    return Partial.init(func, Bind.Left)
