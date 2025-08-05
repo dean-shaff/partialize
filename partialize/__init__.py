@@ -27,7 +27,7 @@ class Pipe:
     obj: Any
     def __or__(self, func: Callable) -> Self:
         return self.__class__(func(self.obj))
-    
+
 
 
 @dataclass
@@ -71,3 +71,9 @@ def rpartialize(func):
 
 def lpartialize(func):
     return Partial.init(func, Bind.Left)
+
+
+def pmap(func):
+    def _inner(it):
+        return map(func, it)
+    return _inner

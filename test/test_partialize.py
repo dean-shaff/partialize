@@ -1,6 +1,6 @@
 import pytest
 
-from partialize import Pipe, lpartialize, rpartialize
+from partialize import Pipe, lpartialize, pmap, rpartialize
 
 
 def test_rpartialize():
@@ -79,5 +79,13 @@ def test_pipe():
         return (val + b for val in lst)
 
     assert (Pipe([0, 1, 2]) | add(5) | list) == Pipe([5, 6, 7])
-
     assert (Pipe([0, 1, 2]) | add(5) | sum | str) == Pipe("18")
+
+
+def test_pmap():
+
+    @rpartialize
+    def add(a, b):
+        return a + b
+
+    assert (Pipe([0, 1, 2]) | pmap(add(10)) | list == Pipe([10, 11, 12]))
